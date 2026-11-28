@@ -66,5 +66,10 @@ const EN3 = {
   'Tiefe (2,5D): aus': 'Depth (2.5D): off',
   'Nur mit feiner Grafik': 'Only with fine graphics',
   'Plastische Kanten, Schatten und Gras im Vordergrund': 'Raised edges, shadows and grass in the foreground',
+  // the 3D lobby (settings.js, lobby3d.js)
+  'Lobby in 3D: an': 'Lobby in 3D: on',
+  'Lobby in 3D: aus': 'Lobby in 3D: off',
+  'Auf diesem Gerät nicht verfügbar': 'Not available on this device',
+  'Der Werkhof als räumliches Diorama mit Licht und Schatten': 'The work yard as a 3D diorama with light and shadows',
 };
 export { EN3 };
