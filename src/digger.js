@@ -426,6 +426,9 @@ const DUST = {
 const DIGSND = { [SAND]: 'digSand', [LOAM]: 'digLoam', [COAL]: 'digCoal', [ORE]: 'digOre', [GEM]: 'digOre', [ROCK]: 'digRock', [GRANITE]: 'digRock', [GLASS]: 'digRock' };
 // the moment the pick strikes: sound, a shake in rock, a short buzz on the phone
 const STRIKE = 0.6;
+// frames of one swing of the pick in earth (longer in hard ground); only the look and the sound:
+// the push into the face averages out over a swing, so the digging pace stays the same (was 11)
+const DIG_BEAT = 18;
 function digHit(c, slope) {
   const fx = c.x + 3 + c.face * 6,
     fy = c.y + 5 + slope * 6;
@@ -720,7 +723,7 @@ function updBody(c, I) {
     const tier = pickTier() === 2 && c.digH > 1.1 ? 1.5 : 1;
     // (DIG_PACE: the players' Wühler and bots dig at a calmer pace; the helpers keep theirs)
     const pace = c.pid != null ? DIG_PACE : 1;
-    c.digPh += (pace * digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (11 * c.digH);
+    c.digPh += (pace * digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (DIG_BEAT * c.digH);
     if (c.digPh >= 1) c.digPh -= 1;
     if (ph0 < STRIKE && c.digPh >= STRIKE) digHit(c, slope);
     // gold and gems just ahead glitter in the face before the pick gets there
