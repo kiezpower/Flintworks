@@ -51,7 +51,7 @@ test('the difficulty is set in the options and sets dangers and pace', async ({ 
 test('a relaxed round has no dangers and a calm pace', async ({ page }) => {
   await lobby(page, { diff: 'relaxed' });
   await play(page);
-  expect(await page.evaluate(() => [window.__ww.G.relaxed, window.__ww.G.speed])).toEqual([true, 0.7]);
+  expect(await page.evaluate(() => [window.__ww.G.relaxed, window.__ww.G.speed])).toEqual([true, 0.6]);
 });
 
 test('the lobby keeps mode and world together after the play-kind choice', async ({ page }) => {

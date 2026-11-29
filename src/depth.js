@@ -120,8 +120,9 @@ function drawNear(ctx, cx, cy) {
     if (wx < 0 || wx >= W || sx < -8 || sx > G.VW + 8) continue;
     // under the ground: a root or a dripstone hangs from the nearest gallery roof in the picture
     if (r > 0.62) drawRoot(ctx, k, r, sx, wx, cx, cy);
-    // a little below the ground line, so it stands in front of the ground's edge
-    const sy = surf[wx] - cy + 3 + (cy * (NEAR - 1)) * 0.15;
+    // on the ground line, a pixel low so it stands in front of the ground's edge (no offset that
+    // grows with the camera's depth: deeper down it sank into the earth)
+    const sy = surf[wx] - cy + 1;
     if (sy < -10 || sy > G.VH + 10) continue;
     const a = clearOf(sx, sy - 3, cx, cy) * (0.5 + 0.2 * r);
     if (a < 0.04) continue;

@@ -27,8 +27,8 @@ let listening = null;
 // one difficulty for dangers and pace together, chosen in the lobby: relaxed worlds have no
 // monsters, gas, lightning or meteors (gen.js); speed is the share of the original pace
 const DIFF = {
-  relaxed: { name: 'Gemütlich', speed: 0.7, info: 'Keine Monster, kein Gas, keine Blitze und Meteore, ruhiges Tempo' },
-  adventure: { name: 'Abenteuer', speed: 0.75, info: 'Alle Gefahren' },
+  relaxed: { name: 'Gemütlich', speed: 0.6, info: 'Keine Monster, kein Gas, keine Blitze und Meteore, ruhiges Tempo' },
+  adventure: { name: 'Abenteuer', speed: 0.65, info: 'Alle Gefahren' },
   hard: { name: 'Hart', speed: 1, info: 'Alle Gefahren, volles Tempo' },
 };
 const diffOf = d => (DIFF[d] ? d : 'adventure');
