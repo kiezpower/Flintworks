@@ -478,6 +478,8 @@ function nearTree(c) {
   return null;
 }
 const NOIN = { ax: 0, ay: 0, dig: false, jumpP: false, jumpUp: false, throwP: false, actP: false };
+// share of the old digging pace for the players' Wühler (and bots), over the whole stroke
+const DIG_PACE = 0.8;
 // top walking speeds in landscape pixels per frame (was 1.05 for everyone)
 const WALK = 0.85,
   HELPER_WALK = 0.6;
@@ -706,7 +708,9 @@ function updBody(c, I) {
     // (G.digBoost: sharper picks from the Kristallstollen, free play alone only)
     // (the diamond pick: hard ground – rock, ore, coal, gems – half as fast again, tools.js)
     const tier = pickTier() === 2 && c.digH > 1.1 ? 1.5 : 1;
-    c.digPh += (digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (11 * c.digH);
+    // (DIG_PACE: the players' Wühler and bots dig at a calmer pace; the helpers keep theirs)
+    const pace = c.pid != null ? DIG_PACE : 1;
+    c.digPh += (pace * digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (11 * c.digH);
     if (c.digPh >= 1) c.digPh -= 1;
     if (ph0 < STRIKE && c.digPh >= STRIKE) digHit(c, slope);
     // gold and gems just ahead glitter in the face before the pick gets there
@@ -717,7 +721,7 @@ function updBody(c, I) {
       if (gm === GOLD || gm === GEM) parts.push({ x: gx, y: gy, vx: 0, vy: 0, l: 10, c: '#fffbe0', g: 0 });
     }
     const surge = c.digPh >= STRIKE && c.digPh < STRIKE + 0.25 ? 1.9 : 0.7;
-    const sp = (((hasTool('pick') ? 0.8 : 0.55) * tier) / c.digH) * surge * (G.digBoost || 1) * digFactor(c, c.digH <= 1.1);
+    const sp = (((hasTool('pick') ? 0.8 : 0.55) * tier * pace) / c.digH) * surge * (G.digBoost || 1) * digFactor(c, c.digH <= 1.1);
     moveBody(c, (c.face * sp) / len, (slope * sp) / len, 3);
     c.anim += 0.3;
     return;
