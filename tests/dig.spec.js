@@ -135,8 +135,9 @@ test('every strike throws crumbs and plays the sound of the ground', async ({ pa
     return out;
   });
   console.log(JSON.stringify(r));
-  // a beat of a few strikes per second, faster in sand than in rock
-  expect(r.EARTH.hits).toBeGreaterThan(6);
+  // a calm beat (about two strikes a second in earth), faster in sand than in rock
+  expect(r.EARTH.hits).toBeGreaterThan(3);
+  expect(r.EARTH.hits).toBeLessThan(8);
   expect(r.SAND.hits).toBeGreaterThan(r.ROCK.hits);
   for (const m of ['EARTH', 'SAND', 'ROCK']) expect(r[m].crumbs, m).toBeGreaterThan(3);
   expect(errors).toEqual([]);
