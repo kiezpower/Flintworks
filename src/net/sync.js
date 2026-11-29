@@ -34,7 +34,7 @@ const KINDS = {
       f: c.face,
       vx: r2(c.vx),
       vy: r2(c.vy),
-      dg: c.digging || c.picking > 0 ? 1 : 0,
+      dg: c.digging || c.picking > 0 || c.pickHit > 0 ? 1 : 0,
       dm: c.digM || 0,
       dd: c.digging ? [r2(c.digDir[0]), r2(c.digDir[1])] : 0,
       inv: c.inv,
@@ -164,6 +164,7 @@ const KINDS = {
       // the giant worm's body (boss.js), whole numbers are enough for the picture
       ...(a.seg ? { sg: a.seg.flatMap(q => [Math.round(q.x), Math.round(q.y)]) } : {}),
       ...(a.warn > 0 ? { w: 1 } : {}), // a monster about to strike (the "!" over it, render.js)
+      ...(a.crouch > 0 ? { cr: 1 } : {}), // a spider crouching for its leap (trembles, render.js)
       // a Fluffel companion: whose it is and where it smells treasure (pets.js)
       ...(a.pet != null ? { pt: a.pet, ...(a.sn ? { sn: a.sn } : {}) } : {}),
     }),
@@ -175,6 +176,7 @@ const KINDS = {
       a.hp = d.hp;
       a.hurt = d.hu ? 4 : 0;
       a.warn = d.w ? 1 : 0;
+      a.crouch = d.cr ? 1 : 0;
       a.pet = d.pt ?? null;
       a.sn = d.sn || null;
       if (d.sg) {

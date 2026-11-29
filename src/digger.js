@@ -11,7 +11,7 @@ import { fishContext } from './fishing.js';
 import { merchantContext } from './merchant.js';
 import { farmContext } from './farm.js';
 import { igniteNear } from './fire.js';
-import { canShoot, hasBow, shoot, swing, swordContext } from './combat.js';
+import { canShoot, hasBow, shoot, strikeAhead, swing, swordContext } from './combat.js';
 import { hasTool, pickTier } from './tools.js';
 import { register } from './commands.js';
 import { onDig } from './hazards.js';
@@ -676,6 +676,16 @@ function updBody(c, I) {
       I = { ...I, dig: false };
     } else setPlat(1);
   }
+  // a monster right in front: the dig button – or walking into it with automatic digging –
+  // strikes it with the pick (or the sword) instead of digging on (combat.js)
+  if (c.pid != null && !c.climb && !c.hangle && (I.dig || (I.auto && Math.abs(I.ax) > 0.35))) {
+    const f = Math.abs(I.ax) > 0.25 ? Math.sign(I.ax) : c.face;
+    if (strikeAhead(c, f)) {
+      if (c.digging) c.digEnd = G.frame;
+      c.digging = false;
+      I = { ...I, dig: false };
+    }
+  }
   const contact = !boxFree(c.x - 3, c.y - 3, 12, 16);
   if (I.dig && contact && !c.climb && !c.hangle) {
     // Classic digging: only horizontal or slanted, never straight up/down
@@ -754,7 +764,10 @@ function updBody(c, I) {
     c.face = Math.sign(I.ax);
   }
   if (roleOf(c) === 'bruno' && activeSkill(c) && !c.heroQuick && c.inv.length >= 4) tvx *= 1.25;
-  c.vx += (tvx - c.vx) * (onG ? 0.4 : inLiq ? 0.15 : 0.1);
+  // (right after a monster's strike the Wühler steers in the air as on the ground: the push is
+  // a shove, not a throw, so you can strike back or dodge at once; objects.js)
+  const shoved = c.safeT > 40 && Math.abs(I.ax) > 0.25;
+  c.vx += (tvx - c.vx) * (onG || shoved ? 0.4 : inLiq ? 0.15 : 0.1);
   if (inLiq) {
     c.vy += 0.04;
     c.vy *= 0.9;
