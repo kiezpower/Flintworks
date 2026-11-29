@@ -62,14 +62,20 @@ test('a guardian keeps each shrine: the gift only after it is beaten; none in re
     for (const c of [...w.crew]) if (c !== me) w.crew.splice(w.crew.indexOf(c), 1);
     Object.assign(me, { x: s.x - 3, y: s.y - 10, vx: 0, vy: 0 });
     w.step(2);
-    const locked = w.context(me);
-    // beaten
     const g = guards.find(a => a.shrine === 0);
+    // with the guardian in reach the button strikes (the pick, without a sword: combat.js); with
+    // it out of reach at the other end of the hall it tells you why the gift is not yours yet
+    const fight = w.context(me).label;
+    const gx = g.x;
+    g.x = me.x + 3 + (me.x + 3 < s.x ? 30 : -30);
+    const locked = w.context(me);
+    g.x = gx;
+    // beaten
     g.hp = 0;
     w.step(2);
     const open = w.context(me).label;
-    return { n: guards.length, shrines: G.shrines.length, locked: locked.label, noFn: !locked.fn, open, inHall: Math.abs(g.x + g.w / 2 - s.x) < 14 };
+    return { n: guards.length, shrines: G.shrines.length, fight, locked: locked.label, noFn: !locked.fn, open, inHall: Math.abs(g.x + g.w / 2 - s.x) < 14 };
   });
-  expect(r).toEqual({ n: 3, shrines: 3, locked: 'Erst den Wächter besiegen', noFn: true, open: 'Gabe nehmen', inHall: true });
+  expect(r).toEqual({ n: 3, shrines: 3, fight: 'Zuschlagen', locked: 'Erst den Wächter besiegen', noFn: true, open: 'Gabe nehmen', inHall: true });
   expect(errors).toEqual([]);
 });
