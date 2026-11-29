@@ -1,0 +1,25 @@
+// The parts of Three.js the 3D lobby uses (lobby3d.js). Loaded only with the lobby, as its own
+// chunk; naming the parts here keeps the rest of the library out of it.
+export {
+  AdditiveBlending,
+  AmbientLight,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  DirectionalLight,
+  Float32BufferAttribute,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  MeshBasicMaterial,
+  MeshDepthMaterial,
+  MeshLambertMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RGBADepthPacking,
+  SRGBColorSpace,
+  Scene,
+  WebGLRenderer,
+} from 'three';

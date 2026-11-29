@@ -14,6 +14,7 @@ import { SPR, drawHi, treeSprite } from './sprites.js';
 import { drawCrafted } from './bldart.js';
 import { T, TEX, TUNNEL } from './tex.js';
 import { drawWorkers, resetWorkers, updWorkers } from './lobbyworkers.js';
+import { render3d, want3d } from './lobby3d.js';
 
 const EARTH = 1,
   GOLD = 3,
@@ -286,10 +287,16 @@ function drawSky(g, b, t) {
   });
 }
 
+// the lobby picture: the 3D diorama where it can be (lobby3d.js), else the flat one
 function drawScene(g, opts) {
-  const { biome, cap, hat, outfit, hero, jumpY, spin, sparks, friends = [], reducedMotion = false, mastered = false, masterTitle = '' } = opts;
+  prepare(opts);
+  if (want3d() && draw3d(g, opts)) return;
+  draw2d(g, opts);
+}
+// the ground follows the world type and the size; the workers dig (every picture, flat or 3D)
+function prepare(opts) {
+  const { biome, reducedMotion = false } = opts;
   const t = reducedMotion ? 0 : opts.t;
-  const b = BIOMES[biome] || BIOMES.meadow;
   const key = `${land.LW}|${land.LH}`;
   if (key !== terrainKey) {
     biomeName = biome;
@@ -306,10 +313,18 @@ function drawScene(g, opts) {
     paintSoftTerrain();
     dirty = false;
   }
+}
+// layer 'all': the flat lobby; 'ground': only the cut (no sky, no podium, no hero, no friends),
+// the front of the 3D diorama
+function draw2d(g, opts, layer = 'all') {
+  const { biome, cap, hat, outfit, hero, jumpY, spin, sparks, friends = [], reducedMotion = false, mastered = false, masterTitle = '' } = opts;
+  const t = reducedMotion ? 0 : opts.t;
+  const b = BIOMES[biome] || BIOMES.meadow;
+  const flat = layer === 'all';
   const { LW, LH } = land;
   g.setTransform(g.canvas.width / land.LW, 0, 0, g.canvas.height / land.LH, 0, 0);
   g.imageSmoothingEnabled = false;
-  if (!drawSceneArt(g, biome, LW, LH)) drawSky(g, b, t);
+  if (flat && !drawSceneArt(g, biome, LW, LH)) drawSky(g, b, t);
   g.imageSmoothingEnabled = true;
   g.drawImage(paintedTerrain || terrain, 0, 0, LW, LH);
   drawTerrainArt(g, 0, 0, LW, LH, { W: LW, H: LH, mat: land.cells, bg: land.artBg, shade: land.artShade, biome, patterns: false, tone: () => 0.93, ...depthOf(land.cells) });
@@ -318,6 +333,7 @@ function drawScene(g, opts) {
   // the hero on the hill: twice as big as in the game, bobbing and turning now and then
   const hx = land.heroX,
     hy = podiumTop();
+  if (!flat) return drawSparks(g, sparks), void (mastered && masterTitle && drawTitle(g, masterTitle, hx, hy));
   // Soft focus behind the real, customisable Wühler; no flattened menu artwork.
   const halo = g.createRadialGradient(hx, hy - 12 * heroScale, 0, hx, hy - 12 * heroScale, 20 * heroScale);
   halo.addColorStop(0, 'rgba(255,239,163,0.6)');
@@ -349,10 +365,7 @@ function drawScene(g, opts) {
   g.imageSmoothingEnabled = true;
   drawPortrait(g, -8, -20, 1, cap, hat, !reducedMotion && t % 240 < 6, outfit, hero, mastered ? 'master' : null);
   g.restore();
-  if (mastered && masterTitle) {
-    g.save(); g.font = '600 4px "Nunito Sans", sans-serif'; g.textAlign = 'center';
-    g.fillStyle = '#fff0b8'; g.fillText('★ ' + tr(masterTitle), hx, hy + 8); g.restore();
-  }
+  if (mastered && masterTitle) drawTitle(g, masterTitle, hx, hy);
   // friends in the room stand left and right of the hero, facing it
   friends.slice(0, 2).forEach((p, k) => {
     const fx = hx + friendDx()[k],
@@ -373,6 +386,13 @@ function drawScene(g, opts) {
     );
     g.globalAlpha = 1;
   });
+  drawSparks(g, sparks);
+}
+function drawTitle(g, title, hx, hy) {
+  g.save(); g.font = '600 4px "Nunito Sans", sans-serif'; g.textAlign = 'center';
+  g.fillStyle = '#fff0b8'; g.fillText('★ ' + tr(title), hx, hy + 8); g.restore();
+}
+function drawSparks(g, sparks) {
   for (let k = sparks.length - 1; k >= 0; k--) {
     const s = sparks[k];
     s.x += s.vx;
@@ -382,6 +402,65 @@ function drawScene(g, opts) {
     g.fillStyle = s.c;
     g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
   }
+}
+// the 3D diorama (lobby3d.js) with the lobby's own pictures; false while it is not available
+const HAZE = { meadow: '#cddbe6', desert: '#ecd8bd', winter: '#e4ebf2' },
+  SUN = { meadow: '#fff1d6', desert: '#ffe2b0', winter: '#e8f0ff' };
+function draw3d(g, opts) {
+  const { biome, cap, hat, outfit, hero, jumpY, spin, friends = [], reducedMotion = false, mastered = false } = opts;
+  const t = reducedMotion ? 0 : opts.t;
+  const b = BIOMES[biome] || BIOMES.meadow;
+  const { LW, LH } = land,
+    hx = land.heroX,
+    hy = podiumTop();
+  const bob = jumpY < 0 ? 0 : Math.floor(t / 30) % 2,
+    flip = spin > 0 ? (Math.floor(spin / 6) % 2 ? 1 : -1) : 1;
+  const fw = Math.min(g.canvas.width, LW * 5),
+    bw = Math.min(g.canvas.width, 1600);
+  const portrait = (c, cv, args) => {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.setTransform(16, 0, 0, 16, 128, 320);
+    c.imageSmoothingEnabled = true;
+    drawPortrait(c, -8, -20, 1, ...args);
+  };
+  return render3d(g, {
+    LW, LH, t, reducedMotion,
+    backKey: `${biome}|${LW}|${LH}|${bw}`,
+    paintBack: cv => {
+      cv.width = bw;
+      cv.height = Math.round((bw * LH) / LW);
+      const c = cv.getContext('2d');
+      c.setTransform(cv.width / LW, 0, 0, cv.height / LH, 0, 0);
+      if (!drawSceneArt(c, biome, LW, LH)) drawSky(c, b, t);
+    },
+    frontW: fw,
+    paintFront: cv => {
+      if (cv.width !== fw) {
+        cv.width = fw;
+        cv.height = Math.round((fw * LH) / LW);
+      }
+      const c = cv.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, cv.width, cv.height);
+      draw2d(c, opts, 'ground');
+    },
+    groundY, groundKey: `${biome}|${terrainKey}`,
+    topCols: b.top.map(h => rgb(h).map(v => v / 255)),
+    haze: HAZE[biome] || HAZE.meadow, sun: SUN[biome] || SUN.meadow, grass: b.top[1],
+    heroX: hx, podiumTop: hy, heroScale, heroFeet: hy + bob + Math.round(jumpY), heroFlip: flip,
+    paintHero: (c, cv) => portrait(c, cv, [cap, hat, !reducedMotion && t % 240 < 6, outfit, hero, mastered ? 'master' : null]),
+    friends: friends.slice(0, 2).map((p, k) => {
+      const fx = hx + friendDx()[k];
+      return {
+        x: fx,
+        feet: groundY(Math.round(fx)) - (Math.floor(t / 30 + k) % 2),
+        flip: friendDx()[k] > 0 ? -1 : 1,
+        alpha: p.online ? 1 : 0.45,
+        paint: (c, cv) => portrait(c, cv, [p.cap, p.hat, !reducedMotion && (t + k * 90) % 240 < 6, parseSkin(p.skin).outfit, parseSkin(p.skin).hero]),
+      };
+    }),
+  });
 }
 
 // canvas size follows the screen: about 5 screen pixels per landscape pixel

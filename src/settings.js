@@ -5,6 +5,7 @@ import { P, saveProfile } from './profile.js';
 import { tr } from './i18n.js';
 import { resize } from './render.js';
 import { soloBoosts } from './camp.js';
+import { hasWebGL2 } from './depthflags.js';
 import { isPlayer } from './players.js';
 import { addStock } from './store.js';
 import { G, crew } from './state.js';
@@ -178,6 +179,14 @@ function settingsSections(p, reopen, { lobby = false, game: gameSec = null } = {
     item(gfx, P.depth === false ? 'Tiefe (2,5D): aus' : 'Tiefe (2,5D): an', 'Plastische Kanten, Schatten und Gras im Vordergrund', () => {
       P.depth = P.depth === false;
       applyDepth();
+    });
+  // the work yard as a 3D diorama (lobby3d.js): WebGL 2 and fine graphics
+  if (P.gfx === 'low' || !hasWebGL2())
+    opt(gfx, { title: tr('Lobby in 3D: aus'), sub: tr(P.gfx === 'low' ? 'Nur mit feiner Grafik' : 'Auf diesem Gerät nicht verfügbar'), disabled: true });
+  else
+    item(gfx, P.lobby3d === false ? 'Lobby in 3D: aus' : 'Lobby in 3D: an', 'Der Werkhof als räumliches Diorama mit Licht und Schatten', () => {
+      P.lobby3d = P.lobby3d === false;
+      G.lobby3dSlow = false;
     });
 }
 // the 2.5D look follows the profile: on with fine graphics unless switched off (depth.js)
