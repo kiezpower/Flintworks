@@ -28,7 +28,7 @@ let listening = null;
 // monsters, gas, lightning or meteors (gen.js); speed is the share of the original pace
 const DIFF = {
   relaxed: { name: 'Gemütlich', speed: 0.7, info: 'Keine Monster, kein Gas, keine Blitze und Meteore, ruhiges Tempo' },
-  adventure: { name: 'Abenteuer', speed: 0.85, info: 'Alle Gefahren' },
+  adventure: { name: 'Abenteuer', speed: 0.75, info: 'Alle Gefahren' },
   hard: { name: 'Hart', speed: 1, info: 'Alle Gefahren, volles Tempo' },
 };
 const diffOf = d => (DIFF[d] ? d : 'adventure');

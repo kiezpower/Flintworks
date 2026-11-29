@@ -89,3 +89,99 @@ test('every walking monster can be outrun', async ({ page }) => {
   for (const k of Object.keys(r)) expect(r[k], k).toBeGreaterThan(30);
   expect(errors).toEqual([]);
 });
+
+test('without a sword the pick strikes a monster in front: from the action button and the dig key', async ({ page }) => {
+  const errors = await setup(page);
+  const r = await page.evaluate(() => {
+    const w = window.__ww,
+      c = w.crew[0];
+    Object.assign(c, { x: 450, y: 190, vx: 0, vy: 0, energy: 100, tumble: false, dead: false, safeT: 0, face: 1, swingCd: 0 });
+    const m = w.mkAnimal('spider', 0, 0);
+    Object.assign(m, { x: c.x + 9, y: 200 - m.h });
+    w.animals.push(m);
+    const cx = w.context(c);
+    const out = { label: cx.label };
+    let hp = m.hp;
+    cx.fn();
+    out.button = hp - m.hp;
+    out.backs = m.back > 0;
+    // the dig key at a monster in front strikes again once the pick is ready (no digging into it)
+    Object.assign(m, { x: c.x + 9, y: 200 - m.h, vx: 0, back: 0 });
+    c.swingCd = 0;
+    hp = m.hp;
+    w.keys.dig = 1;
+    w.step(1);
+    w.keys.dig = 0;
+    out.key = hp - m.hp;
+    out.digging = !!c.digging;
+    return out;
+  });
+  expect(r).toEqual({ label: 'Zuschlagen', button: 12, backs: true, key: 12, digging: false });
+  expect(errors).toEqual([]);
+});
+
+test('a strike is a shove: the Wühler steers straight back towards the monster', async ({ page }) => {
+  const errors = await setup(page);
+  const r = await page.evaluate(() => {
+    const w = window.__ww,
+      c = w.crew[0];
+    Object.assign(c, { x: 450, y: 190, vx: 0, vy: 0, energy: 100, tumble: false, dead: false, safeT: 0, face: -1 });
+    const m = w.mkAnimal('monster', 0, 0);
+    Object.assign(m, { x: c.x - 4, y: 200 - m.h });
+    w.animals.push(m);
+    w.step(1);
+    const pushed = c.vx;
+    // pushing back towards the monster at once
+    w.keys.l = 1;
+    w.step(6);
+    w.keys.l = 0;
+    return { pushed, after: c.vx };
+  });
+  expect(r.pushed).toBeGreaterThan(0);
+  expect(r.pushed).toBeLessThan(1.5);
+  expect(r.after).toBeLessThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('the spider crouches before it leaps, a hit then stops the leap, and after a bite it backs off longer than the grace', async ({ page }) => {
+  const errors = await setup(page);
+  const r = await page.evaluate(() => {
+    const w = window.__ww,
+      c = w.crew[0];
+    Object.assign(c, { x: 500, y: 190, vx: 0, vy: 0, energy: 100, tumble: false, dead: false, safeT: 0, face: -1, swingCd: 0 });
+    const sp = w.mkAnimal('spider', 0, 0);
+    Object.assign(sp, { x: 460, y: 200 - sp.h, leapCd: 0, atk: 0 });
+    w.animals.push(sp);
+    let crouchAt = -1,
+      leapAt = -1;
+    for (let f = 0; f < 60 && leapAt < 0; f++) {
+      w.step(1);
+      if (crouchAt < 0 && sp.crouch > 0) crouchAt = f;
+      if (sp.vy < -1 && Math.abs(sp.vx) > 1.2) leapAt = f;
+    }
+    const out = { crouched: crouchAt >= 0, wait: leapAt - crouchAt };
+    // a second spider, struck while it crouches: no leap
+    w.animals.length = 0;
+    Object.assign(c, { x: 500, y: 190, vx: 0, vy: 0, safeT: 0, face: -1, swingCd: 0 });
+    const s2 = w.mkAnimal('spider', 0, 0);
+    Object.assign(s2, { x: 488, y: 200 - s2.h, crouch: 10, leapCd: 150 });
+    w.animals.push(s2);
+    w.combat.swordContext(c).fn();
+    out.stopped = !s2.crouch;
+    // a bite: the spider backs off for longer than the Wühler's grace
+    w.animals.length = 0;
+    Object.assign(c, { x: 500, y: 190, vx: 0, vy: 0, safeT: 0 });
+    const s3 = w.mkAnimal('spider', 0, 0);
+    Object.assign(s3, { x: c.x + 3 - s3.w / 2, y: 200 - s3.h, leapCd: 150 });
+    w.animals.push(s3);
+    w.step(1);
+    out.back = s3.back;
+    out.grace = c.safeT;
+    return out;
+  });
+  expect(r.crouched).toBe(true);
+  expect(r.wait).toBeGreaterThanOrEqual(20);
+  expect(r.stopped).toBe(true);
+  expect(r.back).toBeGreaterThan(r.grace);
+  expect(errors).toEqual([]);
+});

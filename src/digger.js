@@ -11,7 +11,7 @@ import { fishContext } from './fishing.js';
 import { merchantContext } from './merchant.js';
 import { farmContext } from './farm.js';
 import { igniteNear } from './fire.js';
-import { canShoot, hasBow, shoot, swing, swordContext } from './combat.js';
+import { canShoot, hasBow, shoot, strikeAhead, swing, swordContext } from './combat.js';
 import { hasTool, pickTier } from './tools.js';
 import { register } from './commands.js';
 import { onDig } from './hazards.js';
@@ -478,6 +478,8 @@ function nearTree(c) {
   return null;
 }
 const NOIN = { ax: 0, ay: 0, dig: false, jumpP: false, jumpUp: false, throwP: false, actP: false };
+// share of the old digging pace for the players' Wühler (and bots), over the whole stroke
+const DIG_PACE = 0.8;
 // top walking speeds in landscape pixels per frame (was 1.05 for everyone)
 const WALK = 0.85,
   HELPER_WALK = 0.6;
@@ -674,6 +676,16 @@ function updBody(c, I) {
       I = { ...I, dig: false };
     } else setPlat(1);
   }
+  // a monster right in front: the dig button – or walking into it with automatic digging –
+  // strikes it with the pick (or the sword) instead of digging on (combat.js)
+  if (c.pid != null && !c.climb && !c.hangle && (I.dig || (I.auto && Math.abs(I.ax) > 0.35))) {
+    const f = Math.abs(I.ax) > 0.25 ? Math.sign(I.ax) : c.face;
+    if (strikeAhead(c, f)) {
+      if (c.digging) c.digEnd = G.frame;
+      c.digging = false;
+      I = { ...I, dig: false };
+    }
+  }
   const contact = !boxFree(c.x - 3, c.y - 3, 12, 16);
   if (I.dig && contact && !c.climb && !c.hangle) {
     // Classic digging: only horizontal or slanted, never straight up/down
@@ -706,7 +718,9 @@ function updBody(c, I) {
     // (G.digBoost: sharper picks from the Kristallstollen, free play alone only)
     // (the diamond pick: hard ground – rock, ore, coal, gems – half as fast again, tools.js)
     const tier = pickTier() === 2 && c.digH > 1.1 ? 1.5 : 1;
-    c.digPh += (digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (11 * c.digH);
+    // (DIG_PACE: the players' Wühler and bots dig at a calmer pace; the helpers keep theirs)
+    const pace = c.pid != null ? DIG_PACE : 1;
+    c.digPh += (pace * digFactor(c, c.digH <= 1.1) * (G.digBoost || 1) * tier * (hasGift(c, 'dig') ? 1.4 : 1) * (c.digT > 0 ? 1.5 : 1)) / (11 * c.digH);
     if (c.digPh >= 1) c.digPh -= 1;
     if (ph0 < STRIKE && c.digPh >= STRIKE) digHit(c, slope);
     // gold and gems just ahead glitter in the face before the pick gets there
@@ -717,7 +731,7 @@ function updBody(c, I) {
       if (gm === GOLD || gm === GEM) parts.push({ x: gx, y: gy, vx: 0, vy: 0, l: 10, c: '#fffbe0', g: 0 });
     }
     const surge = c.digPh >= STRIKE && c.digPh < STRIKE + 0.25 ? 1.9 : 0.7;
-    const sp = (((hasTool('pick') ? 0.8 : 0.55) * tier) / c.digH) * surge * (G.digBoost || 1) * digFactor(c, c.digH <= 1.1);
+    const sp = (((hasTool('pick') ? 0.8 : 0.55) * tier * pace) / c.digH) * surge * (G.digBoost || 1) * digFactor(c, c.digH <= 1.1);
     moveBody(c, (c.face * sp) / len, (slope * sp) / len, 3);
     c.anim += 0.3;
     return;
@@ -750,7 +764,10 @@ function updBody(c, I) {
     c.face = Math.sign(I.ax);
   }
   if (roleOf(c) === 'bruno' && activeSkill(c) && !c.heroQuick && c.inv.length >= 4) tvx *= 1.25;
-  c.vx += (tvx - c.vx) * (onG ? 0.4 : inLiq ? 0.15 : 0.1);
+  // (right after a monster's strike the Wühler steers in the air as on the ground: the push is
+  // a shove, not a throw, so you can strike back or dodge at once; objects.js)
+  const shoved = c.safeT > 40 && Math.abs(I.ax) > 0.25;
+  c.vx += (tvx - c.vx) * (onG || shoved ? 0.4 : inLiq ? 0.15 : 0.1);
   if (inLiq) {
     c.vy += 0.04;
     c.vy *= 0.9;

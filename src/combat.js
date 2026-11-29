@@ -66,6 +66,17 @@ function foeInReach(c) {
     builds.find(b => foeCastle(c, b) && castleIn(b, r))
   );
 }
+// a monster hit by a sword or a pick: pushed away, and it backs off for a moment (objects.js)
+function hitFoe(c, a, dmg, push) {
+  a.hp -= dmg;
+  a.hurt = 12;
+  a.vx += c.face * push;
+  a.vy -= push * 0.6;
+  a.back = Math.max(a.back || 0, 30);
+  a.backDir = -c.face;
+  a.crouch = 0; // (a spider hit while it crouches for a leap does not leap)
+  sfx('clack', a.x, a.y);
+}
 function swing(c) {
   if (c.swingCd > 0) return;
   c.swing = 12;
@@ -74,11 +85,7 @@ function swing(c) {
   const r = reachOf(c);
   for (const a of animals) {
     if (!FOES[a.kind] || a.x + a.w < r.x || a.x > r.x + r.w || a.y + a.h < r.y || a.y > r.y + r.h) continue;
-    a.hp -= 30;
-    a.hurt = 12;
-    a.vx += c.face * 1.6;
-    a.vy -= 1;
-    sfx('clack', a.x, a.y);
+    hitFoe(c, a, 30, 1.6);
   }
   if (!G.teams || G.netClient) return;
   for (const o of crew) {
@@ -90,10 +97,40 @@ function swing(c) {
   }
   for (const b of builds) if (foeCastle(c, b) && castleIn(b, r)) damageCastle(b, 6, teamOf(c), c.pid);
 }
-// the action button: strike when a monster is close
+// ---- the pick: a weak weapon for everybody, without a sword (a third of the sword's blow) ----
+const PICK_DMG = 12,
+  PICK_CD = 24;
+const monsterInReach = c => {
+  const r = reachOf(c);
+  return animals.find(a => FOES[a.kind] && a.hp > 0 && inRect(a, r));
+};
+function pickSwing(c) {
+  if (c.swingCd > 0) return;
+  c.swingCd = PICK_CD;
+  c.pickHit = 14; // (the pose: one swing of the pick, diggerhi.js)
+  sfx('chop', c.x, c.y);
+  const r = reachOf(c);
+  for (const a of animals) if (FOES[a.kind] && a.hp > 0 && inRect(a, r)) hitFoe(c, a, PICK_DMG, 1.2);
+}
+// the dig button (or walking into a monster with automatic digging) with a monster right in
+// front, facing face: strikes it – with the sword if there is one, else with the pick. True
+// while a monster is there, so the Wühler does not dig on into it (digger.js)
+function strikeAhead(c, face) {
+  if (c.ride != null || c.tumble) return false;
+  const f0 = c.face;
+  c.face = face;
+  if (!monsterInReach(c)) {
+    c.face = f0;
+    return false;
+  }
+  if (hasTool('sword')) swing(c);
+  else pickSwing(c);
+  return true;
+}
+// the action button: strike when a monster is close (the pick at least, if there is no sword)
 function swordContext(c) {
-  if (!hasTool('sword') || !foeInReach(c)) return null;
-  return { label: 'Zuschlagen', fn: () => swing(c) };
+  if (hasTool('sword')) return foeInReach(c) ? { label: 'Zuschlagen', fn: () => swing(c) } : null;
+  return monsterInReach(c) ? { label: 'Zuschlagen', fn: () => pickSwing(c) } : null;
 }
 
 // ---- bow ----
@@ -336,6 +373,7 @@ function updCombat() {
   for (const c of crew) {
     if (c.swing > 0) c.swing--;
     if (c.swingCd > 0) c.swingCd--;
+    if (c.pickHit > 0) c.pickHit--;
     if (G.netClient || c.dead || isPlayer(c) || c.ride != null || c.swingCd > 0) continue;
     if (!teamHas(c.team, 'sword')) continue;
     // monsters, and in Versus the other team's Wühler that come close
@@ -603,4 +641,4 @@ function drawArrows(ctx, cx, cy) {
   for (const a of arrows) drawArrow(ctx, a, a.x - cx, a.y - cy);
 }
 
-export { aimPath, canShoot, drawArrow, drawArrows, stuckArrows, hasBow, swing, drawGear, enemy, fireArrow, guard, playShot, shoot, strike, swordContext, updArrows, updCombat };
+export { aimPath, canShoot, drawArrow, drawArrows, stuckArrows, hasBow, swing, drawGear, enemy, fireArrow, guard, playShot, shoot, strike, strikeAhead, swordContext, updArrows, updCombat };
