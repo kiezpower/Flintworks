@@ -60,8 +60,11 @@ const GREY = { s: '#9a8f84', d: '#7a7068', n: '#aaa094', T: '#6a6a72', t: '#5555
 
 // where in the swing of the pick a digging Wühler is (0…1, the strike at 0.6); the host
 // knows the beat, other players and the lobby workers just follow the animation
+// (digging down, the dig breaks off for a frame or two whenever the feet drop into the hole:
+// the pose holds through such a gap, digger.js)
+const digPose = (c, frame = G.frame) => !!c.digging || (!c.dead && c.digEnd != null && frame - c.digEnd < 6 && frame >= c.digEnd);
 function digPhase(c, frame = G.frame) {
-  if (c.digPh !== undefined && c.digging) return c.digPh;
+  if (c.digPh !== undefined && digPose(c, frame)) return c.digPh;
   // one swing of the pick at a monster (combat.js): raised, then the strike
   if (c.pickHit > 0) return 0.3 + (1 - c.pickHit / 14) * 0.5;
   return ((c.anim || frame * 0.3) * 0.11) % 1;
@@ -142,7 +145,7 @@ function drawDiggerHi(c, ox, oy, f, g, frame = G.frame) {
   const pal = { ...FIXED, ...heroPal(appearance.hero), ...outfitPal(appearance.outfit), C: cap, c: shade(cap, 0.72), h: shade(cap, 1.35) };
   if (c.dead) Object.assign(pal, GREY);
   // digging: lean back while raising the pick, forward and down into the strike
-  const dph = c.digging || c.picking > 0 || c.pickHit > 0 ? digPhase(c, frame) : -1,
+  const dph = digPose(c, frame) || c.picking > 0 || c.pickHit > 0 ? digPhase(c, frame) : -1,
     lean = dph < 0 ? 0 : dph >= 0.3 && dph < 0.45 ? -1 : dph >= 0.58 && dph < 0.72 ? 1 : 0;
   // starting off leans forward and a little down, braking leans back (frames since, digger.js)
   const onFoot = !c.climb && !c.hangle && !(c.airT > 3) && dph < 0,
@@ -235,7 +238,7 @@ function drawDiggerHi(c, ox, oy, f, g, frame = G.frame) {
     const up = ph < 2;
     px(13, up ? 2 : 6, 3, 5, FIXED.o);
     px(13, up ? 2 : 6, 2, 2, skin);
-  } else if (c.digging || c.picking > 0 || c.pickHit > 0) {
+  } else if (digPose(c, frame) || c.picking > 0 || c.pickHit > 0) {
     if (!sheet) {
       if (tool === 'shovel') drawShovel(c, ox, oy, f, g, dph, skin);
       else if (!pickBehind) drawPick(c, ox, oy, f, g, dph, lean, skin);

@@ -230,3 +230,40 @@ test('after a short pause digging goes on at once, a fresh start needs a moment 
   expect(r.later).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
+
+test('digging down keeps the calm beat of the pick, though the feet keep dropping into the hole', async ({ page }) => {
+  const errors = await field(page);
+  const r = await page.evaluate(() => {
+    const w = window.__ww,
+      { mat, W, AIR, EARTH, paint } = w.world,
+      out = {};
+    for (const dir of ['side', 'down']) {
+      for (let x = 380; x < 700; x++)
+        for (let y = 60; y < 300; y++) {
+          mat[y * W + x] = y < 200 && x < 440 ? AIR : EARTH;
+          paint(y * W + x);
+        }
+      const c = w.crew[0];
+      Object.assign(c, { x: 432, y: 190, vx: 0, vy: 0, face: 1, digging: false });
+      w.step(5);
+      // automatic digging: the stick to the side, or down
+      if (dir === 'down') w.keys.d = 1;
+      else w.keys.r = 1;
+      let strikes = 0,
+        ph = c.digPh || 0;
+      for (let i = 0; i < 240; i++) {
+        w.step(1);
+        if (c.digPh < ph) strikes++;
+        ph = c.digPh;
+      }
+      w.keys.r = w.keys.d = 0;
+      out[dir] = { strikes, dy: Math.round(c.y - 190) };
+    }
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  // (before, every frame in the air started a fresh stroke: 25 strikes in these four seconds)
+  expect(r.down.strikes).toBeLessThanOrEqual(r.side.strikes + 2);
+  expect(r.down.dy).toBeGreaterThan(10);
+  expect(errors).toEqual([]);
+});

@@ -698,8 +698,8 @@ function updBody(c, I) {
     const raw = mag < 0.3 ? 0 : Math.atan2(I.ay, Math.max(0.001, Math.abs(I.ax)));
     // (helpers pass their own slope: they may dig down more steeply to reach ore)
     let slope = I.slope !== undefined ? I.slope : raw > 0.45 ? SLOPE_DOWN : raw < -0.45 ? -SLOPE_UP : 0;
-    if (!c.digging) {
-      // the first blow comes right away
+    // the first blow comes right away; after a moment's break the beat just goes on
+    if (!c.digging && !(G.frame - (c.digEnd ?? -99) < 20)) {
       c.digPh = 0.45;
       c.digH = 1;
     }
