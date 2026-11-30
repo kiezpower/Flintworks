@@ -108,6 +108,37 @@ function killDigger(c) {
   G.onKill?.(c);
   sfx('hurt', c.x, c.y);
 }
+// Fall damage by the height of the fall (pixels from the highest point of the fall to the
+// landing), not by the speed: the speed tops out after about 60 px, so every deeper fall used
+// to cost the same. Nothing up to FALL_SAFE (a jump, a step down, a short drop); then
+// FALL_DMG per pixel: 60 px about 11, 100 px about 41, 150 px about 79, some 180 px knock you out
+const FALL_SAFE = 45,
+  FALL_DMG = 0.75,
+  FALL_TUMBLE = 60;
+// the pixels fallen so far in this fall, counted as the body moves (a Wühler set somewhere else –
+// a respawn, a lift, the way down – falls no height): back to 0 while standing, swimming or going up
+function fallTrack(c, still) {
+  if (still || c.vy <= 0) c.fallH = 0;
+}
+function fallMoved(c, y0) {
+  if (c.y > y0) c.fallH = (c.fallH || 0) + (c.y - y0);
+}
+const fallHeight = c => c.fallH || 0;
+function fallDamage(c, h) {
+  if (h <= FALL_SAFE || hasGift(c, 'feather')) return 0;
+  return (h - FALL_SAFE) * FALL_DMG * (roleOf(c) === 'juna' ? (activeSkill(c) && c.heroQuick ? 0.4 : 0.8) : 1);
+}
+// a landing on the ground: the damage of the fall, and a hard one throws you over; true if it hurt
+function landFall(c) {
+  const fh = fallHeight(c),
+    d = fallDamage(c, fh);
+  c.fallH = 0;
+  if (d <= 0) return false;
+  hurt(c, d);
+  if (fh > FALL_TUMBLE) startTumble(c, c.vx, -0.8);
+  else sfx('thud', c.x, c.y);
+  return true;
+}
 function startTumble(c, vx, vy) {
   if (c.dead) return;
   c.tumble = true;
@@ -594,10 +625,16 @@ function updBody(c, I) {
     }
     const vx0 = c.vx,
       vy0 = c.vy;
+    fallTrack(c, inLiq);
+    const ty0 = c.y;
     const [bx, by] = moveBody(c, c.vx, c.vy, 0);
+    fallMoved(c, ty0);
     if (bx) c.vx = -vx0 * 0.4;
     if (by) {
-      if (vy0 > 4.4 && !hasGift(c, 'feather')) hurt(c, (vy0 - 4.4) * 15);
+      // (tumbling down a long way hurts by the height too; the bounces start a fresh fall)
+      const d = fallDamage(c, fallHeight(c));
+      if (d > 0) hurt(c, d);
+      c.fallH = 0;
       c.vy = vy0 > 1 ? -vy0 * 0.3 : 0;
       c.vx *= 0.8;
     }
@@ -621,7 +658,8 @@ function updBody(c, I) {
     return;
   }
   // the grappling hook pulls the Wühler up onto a ledge (climb.js)
-  if (updHook(c, I)) return;
+  // (held by the hook, a wall or a ceiling: a fall so far does not count on)
+  if (updHook(c, I)) return void (c.fallH = 0);
   // bridge building
   if (c.bridge) {
     const b = c.bridge;
@@ -741,6 +779,7 @@ function updBody(c, I) {
   }
   if (c.digging) c.digEnd = G.frame;
   c.digging = false;
+  if (c.climb || c.hangle) c.fallH = 0;
   if (c.climb) {
     climbUpd(c, I);
     return;
@@ -799,8 +838,14 @@ function updBody(c, I) {
     }
   }
   const fallV = c.vy;
+  // (a fall that ended exactly on the ground's edge, with nothing in the way of the last step:
+  // its landing counts now, before the count starts afresh)
+  if (onG && !inLiq && c.fallH > 0) landFall(c);
+  fallTrack(c, onG || inLiq);
   setPlat(c.vy < 0 || c.dropT > 0 ? 2 : 1);
+  const fy0 = c.y;
   let [bx, by] = moveBody(c, c.vx, c.vy, onG ? 3 : 0);
+  fallMoved(c, fy0);
   if (bx && onG && tvx && !inLiq) {
     // walked under a wooden stair until it reaches the feet: step up onto it
     setPlat(2);
@@ -822,12 +867,8 @@ function updBody(c, I) {
   // every landing puffs a little dust, a hard one a lot
   if (by && fallV > 1.2) dust(c.x, c.y + 9, Math.max(2, Math.round(fallV * 2)), '#b89a76');
   if (by) {
-    if (fallV > 3.9 && !hasGift(c, 'feather')) {
-      const d = (fallV - 3.9) * 22 * (roleOf(c) === 'juna' ? activeSkill(c) && c.heroQuick ? 0.4 : 0.8 : 1);
-      hurt(c, d);
-      if (fallV > 4.4) startTumble(c, c.vx, -0.8);
-      else sfx('thud', c.x, c.y);
-    } else if (G.climbOn && fallV < -1 && !inLiq && !boxFree(c.x, c.y - 1, 6, 1)) {
+    // (the fall's damage: landFall; a bump against a ceiling may hang you from it)
+    if (!landFall(c) && G.climbOn && fallV < -1 && !inLiq && !boxFree(c.x, c.y - 1, 6, 1)) {
       // hanging from ceilings and climbing walls are optional (off by default)
       c.hangle = true;
       c.vx = c.vy = 0;
